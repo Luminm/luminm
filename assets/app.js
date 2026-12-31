@@ -134,6 +134,26 @@
     }
 
     let posts = [];
+    const isEnglish = root.lang === "en";
+    const messages = isEnglish
+        ? {
+              emptyStatus: "No posts yet",
+              emptyBody: "The first post will appear here.",
+              noMatches: (query) =>
+                  `No posts found for “${query}”`,
+              hint: "Try a shorter keyword.",
+              found: (count) => `${count} matching posts`,
+              total: (count) => `${count} posts`
+          }
+        : {
+              emptyStatus: "还没有文章",
+              emptyBody: "写下第一篇文章后，它会出现在这里。",
+              noMatches: (query) =>
+                  `没有找到与“${query}”相关的文章`,
+              hint: "换一个更短的关键词试试，例如“阅读”或“工具”。",
+              found: (count) => `找到 ${count} 篇相关文章`,
+              total: (count) => `共 ${count} 篇文章`
+          };
     try {
         posts = JSON.parse(searchData.textContent || "[]");
     } catch {
@@ -227,11 +247,11 @@
         const trimmed = query.trim();
         const terms = [...new Set(trimmed.split(/\s+/).filter(Boolean))];
         if (!posts.length) {
-            searchStatus.textContent = "还没有文章";
+            searchStatus.textContent = messages.emptyStatus;
             searchResults.replaceChildren();
             const empty = document.createElement("p");
             empty.className = "empty-state";
-            empty.textContent = "写下第一篇文章后，它会出现在这里。";
+            empty.textContent = messages.emptyBody;
             searchResults.append(empty);
             return;
         }
@@ -239,17 +259,17 @@
         searchResults.replaceChildren();
 
         if (!matches.length) {
-            searchStatus.textContent = `没有找到与“${trimmed}”相关的文章`;
+            searchStatus.textContent = messages.noMatches(trimmed);
             const empty = document.createElement("p");
             empty.className = "empty-state";
-            empty.textContent = "换一个更短的关键词试试，例如“阅读”或“工具”。";
+            empty.textContent = messages.hint;
             searchResults.append(empty);
             return;
         }
 
         searchStatus.textContent = trimmed
-            ? `找到 ${matches.length} 篇相关文章`
-            : `共 ${matches.length} 篇文章`;
+            ? messages.found(matches.length)
+            : messages.total(matches.length);
 
         matches.forEach(({ post }) => {
             const article = document.createElement("article");

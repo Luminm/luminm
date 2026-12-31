@@ -32,10 +32,53 @@ function monthDay(date) {
     return `${month}.${day}`;
 }
 
-function renderThemeButton() {
+function copyFor(language) {
+    if (language !== "en") {
+        return {
+            skip: "跳到正文",
+            siteNav: "站点导航",
+            homeNav: "Blog",
+            themeLabel: "切换深浅色",
+            backToTop: "回到顶部",
+            emptyPosts: "还没有文章。",
+            toc: "目录",
+            tocLabel: "文章目录",
+            previous: "← 上一篇",
+            next: "下一篇 →",
+            paginationLabel: "相邻文章",
+            minutesSuffix: " 分钟阅读",
+            author: "作者",
+            published: "发布",
+            rights: "原创内容，转载请注明作者与原文链接。",
+            tags: "分类与标签",
+            backToIndex: "返回首页"
+        };
+    }
+    return {
+        skip: "Skip to content",
+        siteNav: "Site navigation",
+        homeNav: "Blog",
+        themeLabel: "Toggle color theme",
+        backToTop: "Back to top",
+        emptyPosts: "No posts yet.",
+        toc: "Contents",
+        tocLabel: "Table of contents",
+        previous: "← Older",
+        next: "Newer →",
+        paginationLabel: "Adjacent posts",
+        minutesSuffix: " min read",
+        author: "Author",
+        published: "Published",
+        rights: "Original content. Please credit the author and link to the original.",
+        tags: "Categories and tags",
+        backToIndex: "Back to index"
+    };
+}
+
+function renderThemeButton(label = "切换深浅色") {
     return (
         '<button class="theme-toggle" type="button" ' +
-        'aria-label="切换深浅色" title="切换深浅色">' +
+        `aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">` +
         '<svg viewBox="0 0 16 16" width="16" height="16" ' +
         'aria-hidden="true">' +
         '<circle cx="8" cy="8" r="6.25" fill="none" ' +
@@ -51,6 +94,7 @@ function renderHead({
     description,
     canonicalPath,
     prefix,
+    language = site.language || "zh-CN",
     type = "website"
 }) {
     const fullTitle =
@@ -62,8 +106,10 @@ function renderHead({
               site,
               assetUrl(site.avatar, "./").replace(/^\.\//, "/")
           );
+    const feedPath =
+        language === "en" ? `${prefix}en/feed.xml` : `${prefix}feed.xml`;
     return `<!doctype html>
-<html lang="${escapeHtml(site.language || "zh-CN")}" data-prefix="${prefix}">
+<html lang="${escapeHtml(language)}" data-prefix="${prefix}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -77,7 +123,7 @@ function renderHead({
   <link rel="icon" href="${prefix}assets/favicon.svg" type="image/svg+xml">
   <link rel="alternate" type="application/rss+xml" title="${escapeHtml(
       site.siteName
-  )}" href="${prefix}feed.xml">
+  )}" href="${feedPath}">
   <meta property="og:site_name" content="${escapeHtml(site.siteName)}">
   <meta property="og:type" content="${type}">
   <meta property="og:title" content="${escapeHtml(fullTitle)}">
@@ -97,11 +143,20 @@ function renderHead({
 </head>`;
 }
 
-function renderHeader(site, active, prefix) {
+function renderHeader(
+    site,
+    active,
+    prefix,
+    { language = "zh-CN", languageUrl = "./en/", targetLanguage = "en" } = {}
+) {
+    const copy = copyFor(language);
     const current =
         active === "home" ? ' aria-current="page"' : "";
+    const homeUrl = language === "en" ? `${prefix}en/` : prefix;
+    const languageLabel = targetLanguage === "en" ? "EN" : "中文";
+    const languageLang = targetLanguage === "en" ? "en" : "zh-CN";
     return `<header class="site-header">
-  <a class="brand" href="${prefix}">
+  <a class="brand" href="${homeUrl}">
     <img
       src="${escapeHtml(assetUrl(site.avatar, prefix))}"
       alt=""
@@ -110,9 +165,10 @@ function renderHeader(site, active, prefix) {
     >
     <span>${escapeHtml(site.siteName)}</span>
   </a>
-  <nav aria-label="站点导航">
-    <a href="${prefix}"${current}>Blog</a>
-    ${renderThemeButton()}
+  <nav aria-label="${escapeHtml(copy.siteNav)}">
+    <a href="${homeUrl}"${current}>${escapeHtml(copy.homeNav)}</a>
+    <a href="${languageUrl}" hreflang="${languageLang}" lang="${languageLang}">${languageLabel}</a>
+    ${renderThemeButton(copy.themeLabel)}
   </nav>
 </header>`;
 }
@@ -143,24 +199,33 @@ function renderLayout({
     canonicalPath = "/",
     prefix = "./",
     active = "",
+    language = site.language || "zh-CN",
+    languageUrl = "./en/",
+    targetLanguage = "en",
     type = "website",
     main,
     showProgress = false,
     showToTop = false
 }) {
+    const copy = copyFor(language);
     return `${renderHead({
         site,
         title,
         description,
         canonicalPath,
         prefix,
+        language,
         type
     })}
 <body id="top">
-  <a class="skip-link" href="#main">跳到正文</a>
+  <a class="skip-link" href="#main">${escapeHtml(copy.skip)}</a>
   ${showProgress ? '<div class="progress" aria-hidden="true"></div>' : ""}
   <div class="shell">
-    ${renderHeader(site, active, prefix)}
+    ${renderHeader(site, active, prefix, {
+        language,
+        languageUrl,
+        targetLanguage
+    })}
     <main id="main">
 ${main}
     </main>
@@ -168,7 +233,9 @@ ${main}
   </div>
   ${
       showToTop
-          ? `<a class="to-top" href="#top" aria-label="回到顶部">
+          ? `<a class="to-top" href="#top" aria-label="${escapeHtml(
+                copy.backToTop
+            )}">
     <span aria-hidden="true">↑</span>
   </a>`
           : ""
@@ -179,10 +246,16 @@ ${main}
 `;
 }
 
-function renderArchiveRows(posts, prefix) {
+function renderArchiveRows(posts, prefix, language = "zh-CN") {
     let currentYear = "";
     let previousMonth = "";
     const chunks = [];
+    const postPrefix =
+        language === "en"
+            ? prefix === "../"
+                ? "posts/"
+                : `${prefix}en/posts/`
+            : `${prefix}posts/`;
 
     for (const post of posts) {
         const year = post.date.slice(0, 4);
@@ -198,7 +271,7 @@ function renderArchiveRows(posts, prefix) {
   <time datetime="${escapeHtml(post.date)}">${escapeHtml(
       monthDay(post.date)
   )}</time>
-  <h3><a href="${prefix}posts/${escapeHtml(post.slug)}/">${escapeHtml(
+  <h3><a href="${postPrefix}${escapeHtml(post.slug)}/">${escapeHtml(
       post.title
   )}</a></h3>
 </article>`);
@@ -207,10 +280,19 @@ function renderArchiveRows(posts, prefix) {
     return chunks.join("\n");
 }
 
-export function renderHomePage({ site, posts }) {
+export function renderHomePage({
+    site,
+    posts,
+    language = "zh-CN"
+}) {
+    const isEnglish = language === "en";
+    const prefix = isEnglish ? "../" : "./";
+    const copy = copyFor(language);
     const archive = posts.length
-        ? renderArchiveRows(posts, "./")
-        : '<p class="empty-state archive-empty">还没有文章。</p>';
+        ? renderArchiveRows(posts, prefix, language)
+        : `<p class="empty-state archive-empty">${escapeHtml(
+              copy.emptyPosts
+          )}</p>`;
     const main = `      <section class="archive" aria-labelledby="archive-title">
         <h1 id="archive-title" class="sr-only">${escapeHtml(
             site.siteName
@@ -219,11 +301,16 @@ export function renderHomePage({ site, posts }) {
       </section>`;
     return renderLayout({
         site,
-        title: site.siteName,
-        description: site.description,
-        canonicalPath: "/",
-        prefix: "./",
+        title: isEnglish ? "English" : site.siteName,
+        description: isEnglish
+            ? "luminm writes about neural networks, reasoning kernels, books, and daily life."
+            : site.description,
+        canonicalPath: isEnglish ? "/en/" : "/",
+        prefix,
         active: "home",
+        language,
+        languageUrl: isEnglish ? "../" : "./en/",
+        targetLanguage: isEnglish ? "zh-CN" : "en",
         main
     });
 }
@@ -239,41 +326,60 @@ function renderTocItems(toc) {
         .join("");
 }
 
-function renderPostToc(toc) {
+function renderPostToc(toc, language = "zh-CN") {
     if (!toc.length) {
         return {
             mobile: "",
             desktop: ""
         };
     }
+    const copy = copyFor(language);
     const items = renderTocItems(toc);
     return {
         mobile: `<details class="toc-mobile">
-  <summary>目录</summary>
-  <nav aria-label="文章目录"><ol>${items}</ol></nav>
+  <summary>${escapeHtml(copy.toc)}</summary>
+  <nav aria-label="${escapeHtml(copy.tocLabel)}"><ol>${items}</ol></nav>
 </details>`,
-        desktop: `<aside class="toc" aria-label="文章目录">
-  <p>目录</p>
+        desktop: `<aside class="toc" aria-label="${escapeHtml(
+            copy.tocLabel
+        )}">
+  <p>${escapeHtml(copy.toc)}</p>
   <nav><ol>${items}</ol></nav>
 </aside>`
     };
 }
 
-function renderPagination(previous, next, prefix) {
+function renderPagination(
+    previous,
+    next,
+    prefix,
+    language = "zh-CN"
+) {
     if (!previous && !next) {
         return "";
     }
+    const copy = copyFor(language);
+    const postPrefix =
+        language === "en"
+            ? `${prefix}en/posts/`
+            : `${prefix}posts/`;
     const older = previous
-        ? `<a class="previous" rel="prev" href="${prefix}posts/${escapeHtml(
+        ? `<a class="previous" rel="prev" href="${postPrefix}${escapeHtml(
               previous.slug
-          )}/"><span>← 上一篇</span>${escapeHtml(previous.title)}</a>`
+          )}/"><span>${escapeHtml(copy.previous)}</span>${escapeHtml(
+              previous.title
+          )}</a>`
         : "";
     const newer = next
-        ? `<a class="next" rel="next" href="${prefix}posts/${escapeHtml(
+        ? `<a class="next" rel="next" href="${postPrefix}${escapeHtml(
               next.slug
-          )}/"><span>下一篇 →</span>${escapeHtml(next.title)}</a>`
+          )}/"><span>${escapeHtml(copy.next)}</span>${escapeHtml(
+              next.title
+          )}</a>`
         : "";
-    return `<nav class="post-pagination" aria-label="相邻文章">${older}${newer}</nav>`;
+    return `<nav class="post-pagination" aria-label="${escapeHtml(
+        copy.paginationLabel
+    )}">${older}${newer}</nav>`;
 }
 
 export function renderPostPage({
@@ -282,17 +388,28 @@ export function renderPostPage({
     html,
     toc,
     previous,
-    next
+    next,
+    language = "zh-CN",
+    translationUrl = null
 }) {
-    const prefix = "../../";
-    const tocMarkup = renderPostToc(toc);
+    const isEnglish = language === "en";
+    const prefix = isEnglish ? "../../../" : "../../";
+    const contentPrefix = isEnglish ? `${prefix}en/` : prefix;
+    const copy = copyFor(language);
+    const languageUrl =
+        translationUrl ||
+        (isEnglish ? prefix : `${prefix}en/`);
+    const targetLanguage = isEnglish ? "zh-CN" : "en";
+    const tocMarkup = renderPostToc(toc, language);
     const tags = [
-        `<a href="${prefix}categories/${escapeHtml(post.categorySlug)}/">${escapeHtml(
+        `<a href="${contentPrefix}categories/${escapeHtml(
+            post.categorySlug
+        )}/">${escapeHtml(
             post.category
         )}</a>`,
         ...post.tags.map(
             (tag) =>
-                `<a href="${prefix}tags/${escapeHtml(
+                `<a href="${contentPrefix}tags/${escapeHtml(
                     tag.slug
                 )}/">#${escapeHtml(tag.name)}</a>`
         )
@@ -302,11 +419,15 @@ export function renderPostPage({
           <h1>${escapeHtml(post.title)}</h1>
           <p class="subtitle">${escapeHtml(post.description)}</p>
           <p class="article-meta">
-            <a rel="author" href="${prefix}about/">${escapeHtml(site.author)}</a>
+            <a rel="author" href="${contentPrefix}about/">${escapeHtml(
+                site.author
+            )}</a>
             <time datetime="${escapeHtml(post.date)}">${escapeHtml(
                 formatDisplayDate(post.date)
             )}</time>
-            <span>${post.readingTime} 分钟阅读</span>
+            <span>${post.readingTime}${escapeHtml(
+                copy.minutesSuffix
+            )}</span>
           </p>
         </header>
         ${tocMarkup.mobile}
@@ -315,20 +436,28 @@ export function renderPostPage({
           <div class="prose">
 ${html}
           </div>
-          <nav class="tags article-tags" aria-label="分类与标签">${tags}</nav>
+          <nav class="tags article-tags" aria-label="${escapeHtml(
+              copy.tags
+          )}">${tags}</nav>
           <footer class="colophon">
             <dl>
-              <div><dt>作者</dt><dd><a href="${prefix}about/">${escapeHtml(
+              <div><dt>${escapeHtml(
+                  copy.author
+              )}</dt><dd><a href="${contentPrefix}about/">${escapeHtml(
                   site.author
               )}</a></dd></div>
-              <div><dt>发布</dt><dd><time datetime="${escapeHtml(
+              <div><dt>${escapeHtml(
+                  copy.published
+              )}</dt><dd><time datetime="${escapeHtml(
                   post.date
               )}">${escapeHtml(formatDisplayDate(post.date))}</time></dd></div>
-              <div><dt>说明</dt><dd>原创内容，转载请注明作者与原文链接。</dd></div>
+              <div><dt>${isEnglish ? "Note" : "说明"}</dt><dd>${escapeHtml(
+                  copy.rights
+              )}</dd></div>
             </dl>
           </footer>
         </div>
-        ${renderPagination(previous, next, prefix)}
+        ${renderPagination(previous, next, prefix, language)}
       </article>`;
     return renderLayout({
         site,
@@ -336,6 +465,9 @@ ${html}
         description: post.description,
         canonicalPath: post.path,
         prefix,
+        language,
+        languageUrl,
+        targetLanguage,
         type: "article",
         main,
         showProgress: true,
@@ -373,11 +505,21 @@ ${items}
         canonicalPath: "/notes/",
         prefix: "../",
         active: "notes",
+        language: "zh-CN",
+        languageUrl: "../en/",
+        targetLanguage: "en",
         main
     });
 }
 
-export function renderAboutPage({ site, page, html }) {
+export function renderAboutPage({
+    site,
+    page,
+    html,
+    language = "zh-CN"
+}) {
+    const isEnglish = language === "en";
+    const prefix = isEnglish ? "../../" : "../";
     const main = `      <article class="article about-page">
         <header class="article-header">
           <h1>${escapeHtml(page.title)}</h1>
@@ -391,9 +533,12 @@ ${html}
         site,
         title: page.title,
         description: page.description,
-        canonicalPath: "/about/",
-        prefix: "../",
+        canonicalPath: isEnglish ? "/en/about/" : "/about/",
+        prefix,
         active: "about",
+        language,
+        languageUrl: isEnglish ? "../../about/" : "../en/about/",
+        targetLanguage: isEnglish ? "zh-CN" : "en",
         main
     });
 }
@@ -411,85 +556,168 @@ function renderTermList(terms, type, prefix) {
         .join("\n");
 }
 
-export function renderTagsPage({ site, categories, tags }) {
-    const prefix = "../";
+export function renderTagsPage({
+    site,
+    categories,
+    tags,
+    language = "zh-CN"
+}) {
+    const isEnglish = language === "en";
+    const prefix = isEnglish ? "../../" : "../";
+    const termPrefix = "../";
+    const labels = isEnglish
+        ? {
+              categories: "Categories",
+              tags: "Tags",
+              empty: "No post categories or tags yet.",
+              title: "Tags & Categories",
+              description: "Browse writing by subject.",
+              pageTitle: "Tags & Categories",
+              pageDescription: `All categories and tags on ${site.siteName}.`
+          }
+        : {
+              categories: "分类",
+              tags: "标签",
+              empty: "还没有文章分类与标签。",
+              title: "标签与分类",
+              description: "按主题浏览写过的东西。",
+              pageTitle: "标签与分类",
+              pageDescription: `${site.siteName}的全部文章分类与标签。`
+          };
     const indexSections =
         categories.length || tags.length
             ? `<section class="terms" aria-labelledby="categories-title">
-          <h2 id="categories-title">分类</h2>
+          <h2 id="categories-title">${escapeHtml(labels.categories)}</h2>
           <ul class="term-list">
-${renderTermList(categories, "categories", prefix)}
+${renderTermList(categories, "categories", termPrefix)}
           </ul>
         </section>
         <section class="terms" aria-labelledby="tags-title">
-          <h2 id="tags-title">标签</h2>
+          <h2 id="tags-title">${escapeHtml(labels.tags)}</h2>
           <ul class="term-cloud">
 ${tags
     .map(
         (tag) =>
-            `<li><a href="${prefix}tags/${escapeHtml(tag.slug)}/">#${escapeHtml(
+            `<li><a href="${termPrefix}tags/${escapeHtml(tag.slug)}/">#${escapeHtml(
                 tag.name
             )}<span>${tag.count}</span></a></li>`
     )
     .join("\n")}
           </ul>
         </section>`
-            : '<p class="empty-state">还没有文章分类与标签。</p>';
+            : `<p class="empty-state">${escapeHtml(labels.empty)}</p>`;
     const main = `      <section class="terms-page">
         <header class="page-head">
           <p class="eyebrow">Index</p>
-          <h1>标签与分类</h1>
-          <p class="dek">按主题浏览写过的东西。</p>
+          <h1>${escapeHtml(labels.title)}</h1>
+          <p class="dek">${escapeHtml(labels.description)}</p>
         </header>
         ${indexSections}
       </section>`;
     return renderLayout({
         site,
-        title: "标签与分类",
-        description: `${site.siteName}的全部文章分类与标签。`,
-        canonicalPath: "/tags/",
+        title: labels.pageTitle,
+        description: labels.pageDescription,
+        canonicalPath: isEnglish ? "/en/tags/" : "/tags/",
         prefix,
+        language,
+        languageUrl: isEnglish ? `${prefix}tags/` : "../en/tags/",
+        targetLanguage: isEnglish ? "zh-CN" : "en",
         main
     });
 }
 
-export function renderTermPage({ site, termType, term, posts, terms }) {
-    const prefix = "../../";
-    const label = termType === "categories" ? "分类" : "标签";
+export function renderTermPage({
+    site,
+    termType,
+    term,
+    posts,
+    terms,
+    language = "zh-CN"
+}) {
+    const isEnglish = language === "en";
+    const prefix = isEnglish ? "../../../" : "../../";
+    const contentPrefix = isEnglish ? `${prefix}en/` : prefix;
+    const label = isEnglish
+        ? termType === "categories"
+            ? "Category"
+            : "Tag"
+        : termType === "categories"
+          ? "分类"
+          : "标签";
     const archivePath = termType === "categories" ? "categories" : "tags";
     const activeTerm = terms.find((item) => item.slug === term.slug);
     const displayName = activeTerm ? activeTerm.name : term.name;
+    const countLabel = isEnglish
+        ? `${posts.length} ${posts.length === 1 ? "post" : "posts"}`
+        : `${posts.length} 篇文章`;
     const main = `      <section class="term-archive">
         <header class="page-head">
-          <p class="eyebrow"><a href="${prefix}tags/">${label}</a></p>
+          <p class="eyebrow"><a href="${contentPrefix}tags/">${escapeHtml(
+              label
+          )}</a></p>
           <h1>${escapeHtml(displayName)}</h1>
-          <p class="dek">${posts.length} 篇文章</p>
+          <p class="dek">${escapeHtml(countLabel)}</p>
         </header>
         <div class="archive term-posts" data-term-type="${escapeHtml(
             archivePath
         )}">
-${renderArchiveRows(posts, prefix)}
+${renderArchiveRows(posts, prefix, language)}
         </div>
       </section>`;
+    const canonicalPrefix = isEnglish ? "/en" : "";
     return renderLayout({
         site,
         title: `${label} · ${displayName}`,
-        description: `${site.siteName}中关于${displayName}的文章。`,
-        canonicalPath: `/${archivePath}/${term.slug}/`,
+        description: isEnglish
+            ? `Posts about ${displayName} on ${site.siteName}.`
+            : `${site.siteName}中关于${displayName}的文章。`,
+        canonicalPath: `${canonicalPrefix}/${archivePath}/${term.slug}/`,
         prefix,
+        language,
+        languageUrl: isEnglish
+            ? prefix
+            : `${prefix}en/`,
+        targetLanguage: isEnglish ? "zh-CN" : "en",
         main
     });
 }
 
-export function renderSearchPage({ site, posts }) {
-    const prefix = "../";
+export function renderSearchPage({
+    site,
+    posts,
+    language = "zh-CN"
+}) {
+    const isEnglish = language === "en";
+    const prefix = isEnglish ? "../../" : "../";
+    const labels = isEnglish
+        ? {
+              title: "Search",
+              dek: "Look through titles, tags, and article text.",
+              inputLabel: "Search posts",
+              placeholder: "Search titles, tags, or keywords…",
+              noscript:
+                  "Search needs JavaScript. You can also browse the post index.",
+              pageTitle: "Search",
+              pageDescription: `Search all posts on ${site.siteName}.`
+          }
+        : {
+              title: "搜索",
+              dek: "在标题、标签和正文里找一找。",
+              inputLabel: "搜索文章",
+              placeholder: "输入标题、标签或关键词…",
+              noscript:
+                  "搜索需要启用 JavaScript，也可以直接浏览文章首页。",
+              pageTitle: "搜索",
+              pageDescription: `搜索${site.siteName}的全部文章。`
+          };
     const searchData = posts.map((post) => ({
         title: post.title,
         description: post.description,
         date: post.date,
         category: post.category,
         tags: post.tags.map((tag) => tag.name),
-        url: `${prefix}posts/${post.slug}/`,
+        url: `../posts/${post.slug}/`,
         content: post.searchText
     }));
     const serialized = JSON.stringify(searchData).replaceAll(
@@ -499,25 +727,34 @@ export function renderSearchPage({ site, posts }) {
     const main = `      <section class="search-page">
         <header class="page-head">
           <p class="eyebrow">Search</p>
-          <h1>搜索</h1>
-          <p class="dek">在标题、标签和正文里找一找。</p>
+          <h1>${escapeHtml(labels.title)}</h1>
+          <p class="dek">${escapeHtml(labels.dek)}</p>
         </header>
         <form class="search-form" role="search" action="">
-          <label class="sr-only" for="search-input">搜索文章</label>
+          <label class="sr-only" for="search-input">${escapeHtml(
+              labels.inputLabel
+          )}</label>
           <input id="search-input" name="q" type="search"
-            placeholder="输入标题、标签或关键词…" autocomplete="off">
+            placeholder="${escapeHtml(
+                labels.placeholder
+            )}" autocomplete="off">
         </form>
         <p class="search-status" id="search-status" aria-live="polite"></p>
         <div class="search-results" id="search-results"></div>
-        <noscript><p class="noscript-note">搜索需要启用 JavaScript，也可以直接浏览文章首页。</p></noscript>
+        <noscript><p class="noscript-note">${escapeHtml(
+            labels.noscript
+        )}</p></noscript>
         <script id="search-data" type="application/json">${serialized}</script>
       </section>`;
     return renderLayout({
         site,
-        title: "搜索",
-        description: `搜索${site.siteName}的全部文章。`,
-        canonicalPath: "/search/",
+        title: labels.pageTitle,
+        description: labels.pageDescription,
+        canonicalPath: isEnglish ? "/en/search/" : "/search/",
         prefix,
+        language,
+        languageUrl: isEnglish ? "../../search/" : "../en/search/",
+        targetLanguage: isEnglish ? "zh-CN" : "en",
         main
     });
 }
@@ -536,6 +773,9 @@ export function renderNotFoundPage({ site }) {
         description: "页面未找到",
         canonicalPath: "/404.html",
         prefix: "./",
+        language: "zh-CN",
+        languageUrl: "./en/",
+        targetLanguage: "en",
         main
     });
 }
@@ -544,7 +784,15 @@ function rssDate(date) {
     return new Date(`${date}T00:00:00+08:00`).toUTCString();
 }
 
-export function renderRss({ site, posts }) {
+export function renderRss({
+    site,
+    posts,
+    language = site.language || "zh-CN",
+    title = site.siteName,
+    description = site.description,
+    channelPath = "/",
+    feedPath = "/feed.xml"
+}) {
     const items = posts
         .map((post) => {
             const link = absoluteUrl(site, post.path);
@@ -565,13 +813,13 @@ export function renderRss({ site, posts }) {
     return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
-  <title>${escapeHtml(site.siteName)}</title>
-  <link>${escapeHtml(absoluteUrl(site, "/"))}</link>
-  <description>${escapeHtml(site.description)}</description>
-  <language>${escapeHtml(site.language || "zh-CN")}</language>
+  <title>${escapeHtml(title)}</title>
+  <link>${escapeHtml(absoluteUrl(site, channelPath))}</link>
+  <description>${escapeHtml(description)}</description>
+  <language>${escapeHtml(language)}</language>
   <lastBuildDate>${updated}</lastBuildDate>
   <atom:link href="${escapeHtml(
-      absoluteUrl(site, "/feed.xml")
+      absoluteUrl(site, feedPath)
   )}" rel="self" type="application/rss+xml"/>
 ${items}
 </channel>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
     cp,
+    mkdir,
     mkdtemp,
     readdir,
     readFile,
@@ -83,6 +84,20 @@ const answer = 42;
         assert.match(html, /&lt;script&gt;/);
         assert.doesNotMatch(html, /javascript:/);
     });
+
+    it("allows raster data images and rejects unsafe data URLs", () => {
+        const valid = renderInline(
+            "![图](data:image/png;base64,iVBORw0KGgo=)"
+        );
+        const unsafe = renderInline(
+            "![图](data:image/svg+xml;base64,PHN2Zz4=)"
+        );
+        assert.match(
+            valid,
+            /<img src="data:image\/png;base64,iVBORw0KGgo="/
+        );
+        assert.match(unsafe, /<img src="#" /);
+    });
 });
 
 describe("generated site", () => {
@@ -100,17 +115,22 @@ describe("generated site", () => {
         await rm(tempRoot, { recursive: true, force: true });
     });
 
-    it("writes empty content pages, feeds, and static assets", async () => {
-        assert.equal(summary.postCount, 0);
+    it("writes bilingual pages, feeds, and static assets", async () => {
+        assert.equal(summary.postCount, 3);
+        assert.equal(summary.englishPostCount, 3);
         assert.equal(summary.noteCount, 0);
-        assert.equal(summary.categoryCount, 0);
-        assert.equal(summary.tagCount, 0);
-        assert.equal(summary.htmlCount, 6);
+        assert.equal(summary.categoryCount, 1);
+        assert.equal(summary.tagCount, 3);
+        assert.equal(summary.englishCategoryCount, 1);
+        assert.equal(summary.englishTagCount, 3);
+        assert.equal(summary.htmlCount, 24);
 
         for (const relativePath of [
             "index.html",
+            "en/index.html",
             "404.html",
             "feed.xml",
+            "en/feed.xml",
             "sitemap.xml",
             "robots.txt",
             ".nojekyll",
@@ -120,45 +140,125 @@ describe("generated site", () => {
             "assets/images/luminm-avatar.jpg",
             "notes/index.html",
             "about/index.html",
+            "en/about/index.html",
             "tags/index.html",
-            "search/index.html"
+            "en/tags/index.html",
+            "search/index.html",
+            "en/search/index.html",
+            "posts/the-hippocampus-project/index.html",
+            "posts/can-fact-modules-be-combined-freely/index.html",
+            "posts/how-intelligence-emerges/index.html",
+            "en/posts/the-hippocampus-project/index.html",
+            "en/posts/can-fact-modules-be-combined-freely/index.html",
+            "en/posts/how-intelligence-emerges/index.html"
         ]) {
             const info = await stat(path.join(outDir, relativePath));
             assert.ok(info.isFile(), `${relativePath} should exist`);
         }
         const cname = await readFile(path.join(outDir, "CNAME"), "utf8");
         assert.equal(cname, "blog.luminm.com\n");
-        for (const removedPath of [
-            "posts",
-            "categories",
-            "assets/images/kyoto-rain.svg"
-        ]) {
-            await assert.rejects(stat(path.join(outDir, removedPath)));
-        }
+        await assert.rejects(
+            stat(path.join(outDir, "assets/images/kyoto-rain.svg"))
+        );
     });
 
-    it("shows useful empty states after clearing all demo entries", async () => {
-        const [home, notes, tags, search, about] = await Promise.all(
+    it("orders both archives by the requested publication dates", async () => {
+        const [home, englishHome] = await Promise.all(
             [
                 ["index.html"],
-                ["notes", "index.html"],
-                ["tags", "index.html"],
-                ["search", "index.html"],
-                ["about", "index.html"]
+                ["en", "index.html"]
             ].map((parts) =>
                 readFile(path.join(outDir, ...parts), "utf8")
             )
         );
+        const chineseTitles = [
+            ["海马体计划", "12.31"],
+            ["事实模块是否可以自由组合？", "12.27"],
+            ["智能的产生", "12.24"]
+        ];
+        const englishTitles = [
+            ["The Hippocampus Project", "12.31"],
+            ["Can Fact Modules Be Combined Freely?", "12.27"],
+            ["How Intelligence Emerges", "12.24"]
+        ];
+        for (const [titles, html] of [
+            [chineseTitles, home],
+            [englishTitles, englishHome]
+        ]) {
+            let previous = -1;
+            for (const [title, date] of titles) {
+                const current = html.indexOf(title);
+                assert.ok(current > previous);
+                assert.ok(html.includes(`>${date}</time>`));
+                previous = current;
+            }
+        }
         assert.match(
             home,
-            /<p class="empty-state archive-empty">还没有文章。<\/p>/
+            /href="\.\/en\/" hreflang="en" lang="en">EN<\/a>/
         );
-        assert.doesNotMatch(home, /把博客搬到 GitHub Pages|冬日书单/);
-        assert.match(notes, /<p class="empty-state">还没有小记。<\/p>/);
-        assert.match(tags, /还没有文章分类与标签。/);
-        assert.match(search, />\[\]<\/script>/);
-        assert.match(about, /我是 <strong>luminm<\/strong>/);
-        assert.match(about, /mailto:x@luminm.com/);
+        assert.match(
+            englishHome,
+            /href="\.\.\/" hreflang="zh-CN" lang="zh-CN">中文<\/a>/
+        );
+    });
+
+    it("publishes all three pairs with four inline Base64 images", async () => {
+        const cases = [
+            {
+                path: "posts/the-hippocampus-project/index.html",
+                title: "海马体计划",
+                date: "2026-12-31",
+                switchTo: "../../en/posts/the-hippocampus-project/"
+            },
+            {
+                path: "posts/can-fact-modules-be-combined-freely/index.html",
+                title: "事实模块是否可以自由组合？",
+                date: "2026-12-27",
+                switchTo:
+                    "../../en/posts/can-fact-modules-be-combined-freely/"
+            },
+            {
+                path: "posts/how-intelligence-emerges/index.html",
+                title: "智能的产生",
+                date: "2026-12-24",
+                switchTo: "../../en/posts/how-intelligence-emerges/"
+            },
+            {
+                path: "en/posts/the-hippocampus-project/index.html",
+                title: "The Hippocampus Project",
+                date: "2026-12-31",
+                switchTo: "../../../posts/the-hippocampus-project/"
+            },
+            {
+                path: "en/posts/can-fact-modules-be-combined-freely/index.html",
+                title: "Can Fact Modules Be Combined Freely?",
+                date: "2026-12-27",
+                switchTo:
+                    "../../../posts/can-fact-modules-be-combined-freely/"
+            },
+            {
+                path: "en/posts/how-intelligence-emerges/index.html",
+                title: "How Intelligence Emerges",
+                date: "2026-12-24",
+                switchTo: "../../../posts/how-intelligence-emerges/"
+            }
+        ];
+        for (const item of cases) {
+            const html = await readFile(
+                path.join(outDir, ...item.path.split("/")),
+                "utf8"
+            );
+            assert.ok(html.includes(`<h1>${item.title}</h1>`));
+            assert.ok(html.includes(`datetime="${item.date}"`));
+            assert.equal(
+                (html.match(/<img src="data:image\/png;base64,/g) || [])
+                    .length,
+                4
+            );
+            assert.doesNotMatch(html, /<img src="#"|&lt;img alt=/);
+            assert.ok(html.includes(`href="${item.switchTo}"`));
+        }
     });
 
     it("uses relative internal URLs for project-site compatibility", async () => {
@@ -166,8 +266,14 @@ describe("generated site", () => {
             "index.html",
             "notes/index.html",
             "about/index.html",
+            "en/index.html",
+            "en/about/index.html",
             "tags/index.html",
-            "search/index.html"
+            "en/tags/index.html",
+            "search/index.html",
+            "en/search/index.html",
+            "posts/how-intelligence-emerges/index.html",
+            "en/posts/how-intelligence-emerges/index.html"
         ]) {
             const html = await readFile(
                 path.join(outDir, relativePath),
@@ -201,7 +307,7 @@ describe("generated site", () => {
             [...headerNav[1].matchAll(/<a href="([^"]+)"/g)].map(
                 (match) => match[1]
             ),
-            ["./"]
+            ["./", "./en/"]
         );
         assert.match(headerNav[1], /aria-current="page"/);
         assert.match(headerNav[1], /class="theme-toggle"/);
@@ -229,20 +335,30 @@ describe("generated site", () => {
     });
 
     it("generates a valid RSS document and sitemap entries", async () => {
-        const [feed, sitemap] = await Promise.all([
+        const [feed, englishFeed, sitemap] = await Promise.all([
             readFile(path.join(outDir, "feed.xml"), "utf8"),
+            readFile(path.join(outDir, "en", "feed.xml"), "utf8"),
             readFile(path.join(outDir, "sitemap.xml"), "utf8")
         ]);
         assert.match(feed, /^<\?xml version="1\.0"/);
         assert.match(feed, /<title>luminm<\/title>/);
-        assert.equal((feed.match(/<item>/g) || []).length, 0);
-        assert.doesNotMatch(feed, /\/posts\//);
+        assert.equal((feed.match(/<item>/g) || []).length, 3);
+        assert.match(feed, /<title>智能的产生<\/title>/);
+        assert.match(englishFeed, /<language>en<\/language>/);
+        assert.equal((englishFeed.match(/<item>/g) || []).length, 3);
+        assert.match(
+            englishFeed,
+            /<title>How Intelligence Emerges<\/title>/
+        );
         assert.match(sitemap, /<loc>https:\/\/blog\.luminm\.com\/<\/loc>/);
         assert.match(
             sitemap,
-            /<loc>https:\/\/blog\.luminm\.com\/notes\/<\/loc>/
+            /<loc>https:\/\/blog\.luminm\.com\/en\/<\/loc>/
         );
-        assert.doesNotMatch(sitemap, /\/posts\/|\/categories\//);
+        assert.match(
+            sitemap,
+            /<loc>https:\/\/blog\.luminm\.com\/en\/posts\/the-hippocampus-project\/<\/loc>/
+        );
     });
 
     it("resolves every internal link, asset, and heading anchor", async () => {
@@ -275,7 +391,9 @@ describe("generated site", () => {
 
             for (const reference of references) {
                 if (
-                    /^(?:https?:|mailto:|tel:)/i.test(reference) ||
+                    /^(?:https?:|mailto:|tel:|data:)/i.test(
+                        reference
+                    ) ||
                     reference.startsWith("//")
                 ) {
                     continue;
@@ -316,10 +434,37 @@ describe("populated fixture", () => {
         );
         try {
             await Promise.all([
-                cp(
-                    path.join(rootDir, "content"),
-                    path.join(fixtureRoot, "content"),
+                mkdir(
+                    path.join(fixtureRoot, "content", "posts"),
                     { recursive: true }
+                ),
+                mkdir(
+                    path.join(fixtureRoot, "content", "pages"),
+                    { recursive: true }
+                )
+            ]);
+            await Promise.all([
+                cp(
+                    path.join(rootDir, "content", "site.json"),
+                    path.join(fixtureRoot, "content", "site.json")
+                ),
+                cp(
+                    path.join(rootDir, "content", "notes.json"),
+                    path.join(fixtureRoot, "content", "notes.json")
+                ),
+                cp(
+                    path.join(
+                        rootDir,
+                        "content",
+                        "pages",
+                        "about.md"
+                    ),
+                    path.join(
+                        fixtureRoot,
+                        "content",
+                        "pages",
+                        "about.md"
+                    )
                 ),
                 cp(
                     path.join(rootDir, "assets"),
@@ -373,14 +518,19 @@ const answer = 42;
                 outDir: fixtureOut
             });
             assert.equal(fixtureSummary.postCount, 1);
+            assert.equal(fixtureSummary.englishPostCount, 0);
             assert.equal(fixtureSummary.noteCount, 1);
             assert.equal(fixtureSummary.categoryCount, 1);
             assert.equal(fixtureSummary.tagCount, 2);
-            assert.equal(fixtureSummary.htmlCount, 10);
+            assert.equal(fixtureSummary.englishCategoryCount, 0);
+            assert.equal(fixtureSummary.englishTagCount, 0);
+            assert.equal(fixtureSummary.htmlCount, 11);
 
-            const [home, post, notes, search, tags] = await Promise.all(
+            const [home, englishHome, post, notes, search, tags] =
+                await Promise.all(
                 [
                     ["index.html"],
+                    ["en", "index.html"],
                     ["posts", "fixture-post", "index.html"],
                     ["notes", "index.html"],
                     ["search", "index.html"],
@@ -388,9 +538,13 @@ const answer = 42;
                 ].map((parts) =>
                     readFile(path.join(fixtureOut, ...parts), "utf8")
                 )
-            );
+                );
             assert.match(home, /href="\.\/posts\/fixture-post\/"/);
             assert.match(home, />测试文章<\/a>/);
+            assert.match(
+                englishHome,
+                /<p class="empty-state archive-empty">No posts yet\.<\/p>/
+            );
             assert.match(post, /<h1>测试文章<\/h1>/);
             assert.match(post, /class="toc"/);
             assert.match(post, /data-copy-code/);

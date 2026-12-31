@@ -75,7 +75,7 @@ function markdownToPlainText(body) {
         .trim();
 }
 
-function normalizePost(filePath, source) {
+function normalizePost(filePath, source, language = "zh-CN") {
     const { data, body } = parseFrontMatter(source);
     const title = requireText(data.title, "title", filePath);
     const date = validateDate(data.date, filePath);
@@ -100,6 +100,7 @@ function normalizePost(filePath, source) {
     }
 
     const slug = path.basename(filePath, ".md");
+    const languagePrefix = language === "en" ? "/en" : "";
     return {
         slug,
         title,
@@ -111,7 +112,8 @@ function normalizePost(filePath, source) {
         body,
         readingTime: estimateReadingTime(body),
         searchText: markdownToPlainText(body),
-        path: `/posts/${slug}/`
+        language,
+        path: `${languagePrefix}/posts/${slug}/`
     };
 }
 
@@ -195,9 +197,20 @@ async function loadSite(rootDir) {
     return site;
 }
 
-async function loadPosts(rootDir) {
-    const directory = path.join(rootDir, "content", "posts");
-    const entries = await readdir(directory, { withFileTypes: true });
+async function loadPosts(rootDir, language = "zh-CN") {
+    const directory =
+        language === "en"
+            ? path.join(rootDir, "content", "posts", "en")
+            : path.join(rootDir, "content", "posts");
+    let entries;
+    try {
+        entries = await readdir(directory, { withFileTypes: true });
+    } catch (error) {
+        if (error.code === "ENOENT" && language === "en") {
+            return [];
+        }
+        throw error;
+    }
     const files = entries
         .filter(
             (entry) =>
@@ -211,7 +224,7 @@ async function loadPosts(rootDir) {
     const slugSet = new Set();
     for (const filePath of files) {
         const source = await readFile(filePath, "utf8");
-        const post = normalizePost(filePath, source);
+        const post = normalizePost(filePath, source, language);
         if (slugSet.has(post.slug)) {
             throw new Error(`文章 slug 重复：${post.slug}`);
         }
@@ -222,7 +235,10 @@ async function loadPosts(rootDir) {
     posts.sort(
         (left, right) =>
             right.date.localeCompare(left.date) ||
-            left.title.localeCompare(right.title, "zh-CN")
+            left.title.localeCompare(
+                right.title,
+                language === "en" ? "en" : "zh-CN"
+            )
     );
     return posts;
 }
@@ -241,9 +257,26 @@ async function loadNotes(rootDir) {
         .sort((left, right) => right.date.localeCompare(left.date));
 }
 
-async function loadAbout(rootDir) {
-    const pagePath = path.join(rootDir, "content", "pages", "about.md");
-    const source = await readFile(pagePath, "utf8");
+async function loadAbout(rootDir, language = "zh-CN") {
+    const pagePath =
+        language === "en"
+            ? path.join(
+                  rootDir,
+                  "content",
+                  "pages",
+                  "en",
+                  "about.md"
+              )
+            : path.join(rootDir, "content", "pages", "about.md");
+    let source;
+    try {
+        source = await readFile(pagePath, "utf8");
+    } catch (error) {
+        if (error.code === "ENOENT" && language === "en") {
+            return null;
+        }
+        throw error;
+    }
     const { data, body } = parseFrontMatter(source);
     return {
         title: requireText(data.title, "title", pagePath),
@@ -277,14 +310,22 @@ export async function buildSite({
     const resolvedOut = path.resolve(rootDir, outDir);
     ensureSafeOutDir(resolvedRoot, resolvedOut);
 
-    const [site, posts, notes, about] = await Promise.all([
-        loadSite(resolvedRoot),
-        loadPosts(resolvedRoot),
-        loadNotes(resolvedRoot),
-        loadAbout(resolvedRoot)
-    ]);
+    const [site, posts, englishPosts, notes, about, aboutEn] =
+        await Promise.all([
+            loadSite(resolvedRoot),
+            loadPosts(resolvedRoot, "zh-CN"),
+            loadPosts(resolvedRoot, "en"),
+            loadNotes(resolvedRoot),
+            loadAbout(resolvedRoot, "zh-CN"),
+            loadAbout(resolvedRoot, "en")
+        ]);
     const categories = collectTerms(posts, "category");
     const tags = collectTerms(posts, "tags");
+    const englishCategories = collectTerms(
+        englishPosts,
+        "category"
+    );
+    const englishTags = collectTerms(englishPosts, "tags");
 
     await rm(resolvedOut, { recursive: true, force: true });
     await mkdir(resolvedOut, { recursive: true });
@@ -312,25 +353,77 @@ export async function buildSite({
         writeOutput(
             resolvedOut,
             "index.html",
-            renderHomePage({ site, posts })
+            renderHomePage({ site, posts, language: "zh-CN" })
+        )
+    );
+    pageWrites.push(
+        writeOutput(
+            resolvedOut,
+            path.join("en", "index.html"),
+            renderHomePage({
+                site,
+                posts: englishPosts,
+                language: "en"
+            })
         )
     );
 
     for (let index = 0; index < posts.length; index += 1) {
         const post = posts[index];
-        const rendered = renderMarkdown(post.body, { prefix: "../../" });
+        const prefix = "../../";
+        const rendered = renderMarkdown(post.body, { prefix });
+        const hasTranslation = englishPosts.some(
+            (candidate) => candidate.slug === post.slug
+        );
         const html = renderPostPage({
             site,
             post,
             html: rendered.html,
             toc: rendered.toc,
             previous: posts[index + 1] || null,
-            next: posts[index - 1] || null
+            next: posts[index - 1] || null,
+            language: "zh-CN",
+            translationUrl: hasTranslation
+                ? `${prefix}en/posts/${post.slug}/`
+                : null
         });
         pageWrites.push(
             writeOutput(
                 resolvedOut,
                 path.join("posts", post.slug, "index.html"),
+                html
+            )
+        );
+    }
+
+    for (let index = 0; index < englishPosts.length; index += 1) {
+        const post = englishPosts[index];
+        const prefix = "../../../";
+        const rendered = renderMarkdown(post.body, { prefix });
+        const hasTranslation = posts.some(
+            (candidate) => candidate.slug === post.slug
+        );
+        const html = renderPostPage({
+            site,
+            post,
+            html: rendered.html,
+            toc: rendered.toc,
+            previous: englishPosts[index + 1] || null,
+            next: englishPosts[index - 1] || null,
+            language: "en",
+            translationUrl: hasTranslation
+                ? `${prefix}posts/${post.slug}/`
+                : null
+        });
+        pageWrites.push(
+            writeOutput(
+                resolvedOut,
+                path.join(
+                    "en",
+                    "posts",
+                    post.slug,
+                    "index.html"
+                ),
                 html
             )
         );
@@ -344,10 +437,28 @@ export async function buildSite({
             renderAboutPage({
                 site,
                 page: about,
-                html: aboutRendered.html
+                html: aboutRendered.html,
+                language: "zh-CN"
             })
         )
     );
+    if (aboutEn) {
+        const englishAbout = renderMarkdown(aboutEn.body, {
+            prefix: "../../"
+        });
+        pageWrites.push(
+            writeOutput(
+                resolvedOut,
+                path.join("en", "about", "index.html"),
+                renderAboutPage({
+                    site,
+                    page: aboutEn,
+                    html: englishAbout.html,
+                    language: "en"
+                })
+            )
+        );
+    }
     pageWrites.push(
         writeOutput(
             resolvedOut,
@@ -359,16 +470,46 @@ export async function buildSite({
         writeOutput(
             resolvedOut,
             path.join("tags", "index.html"),
-            renderTagsPage({ site, categories, tags })
+            renderTagsPage({
+                site,
+                categories,
+                tags,
+                language: "zh-CN"
+            })
         )
     );
     pageWrites.push(
         writeOutput(
             resolvedOut,
             path.join("search", "index.html"),
-            renderSearchPage({ site, posts })
+            renderSearchPage({ site, posts, language: "zh-CN" })
         )
     );
+    if (englishPosts.length) {
+        pageWrites.push(
+            writeOutput(
+                resolvedOut,
+                path.join("en", "tags", "index.html"),
+                renderTagsPage({
+                    site,
+                    categories: englishCategories,
+                    tags: englishTags,
+                    language: "en"
+                })
+            )
+        );
+        pageWrites.push(
+            writeOutput(
+                resolvedOut,
+                path.join("en", "search", "index.html"),
+                renderSearchPage({
+                    site,
+                    posts: englishPosts,
+                    language: "en"
+                })
+            )
+        );
+    }
     pageWrites.push(
         writeOutput(
             resolvedOut,
@@ -390,7 +531,8 @@ export async function buildSite({
                     termType: "categories",
                     term,
                     terms: categories,
-                    posts: matching
+                    posts: matching,
+                    language: "zh-CN"
                 })
             )
         );
@@ -409,7 +551,58 @@ export async function buildSite({
                     termType: "tags",
                     term,
                     terms: tags,
-                    posts: matching
+                    posts: matching,
+                    language: "zh-CN"
+                })
+            )
+        );
+    }
+
+    for (const term of englishCategories) {
+        const matching = englishPosts.filter(
+            (post) => post.categorySlug === term.slug
+        );
+        pageWrites.push(
+            writeOutput(
+                resolvedOut,
+                path.join(
+                    "en",
+                    "categories",
+                    term.slug,
+                    "index.html"
+                ),
+                renderTermPage({
+                    site,
+                    termType: "categories",
+                    term,
+                    terms: englishCategories,
+                    posts: matching,
+                    language: "en"
+                })
+            )
+        );
+    }
+
+    for (const term of englishTags) {
+        const matching = englishPosts.filter((post) =>
+            post.tags.some((tag) => tag.slug === term.slug)
+        );
+        pageWrites.push(
+            writeOutput(
+                resolvedOut,
+                path.join(
+                    "en",
+                    "tags",
+                    term.slug,
+                    "index.html"
+                ),
+                renderTermPage({
+                    site,
+                    termType: "tags",
+                    term,
+                    terms: englishTags,
+                    posts: matching,
+                    language: "en"
                 })
             )
         );
@@ -427,9 +620,19 @@ export async function buildSite({
         ...categories.map(
             (term) => `/categories/${term.slug}/`
         ),
-        ...tags.map((term) => `/tags/${term.slug}/`)
+        ...tags.map((term) => `/tags/${term.slug}/`),
+        "/en/",
+        ...(aboutEn ? ["/en/about/"] : []),
+        ...(englishPosts.length ? ["/en/tags/", "/en/search/"] : []),
+        ...englishPosts.map((post) => post.path),
+        ...englishCategories.map(
+            (term) => `/en/categories/${term.slug}/`
+        ),
+        ...englishTags.map(
+            (term) => `/en/tags/${term.slug}/`
+        )
     ];
-    await Promise.all([
+    const feedWrites = [
         writeOutput(
             resolvedOut,
             "feed.xml",
@@ -445,17 +648,37 @@ export async function buildSite({
             "robots.txt",
             renderRobots({ site })
         )
-    ]);
+    ];
+    if (englishPosts.length) {
+        feedWrites.push(
+            writeOutput(
+                resolvedOut,
+                path.join("en", "feed.xml"),
+                renderRss({
+                    site,
+                    posts: englishPosts,
+                    language: "en",
+                    title: `${site.siteName} · English`,
+                    description:
+                        "luminm writes about neural networks, reasoning kernels, books, and daily life.",
+                    channelPath: "/en/",
+                    feedPath: "/en/feed.xml"
+                })
+            )
+        );
+    }
+    await Promise.all(feedWrites);
 
-    const generatedHtmlCount = 1 + posts.length + 4 + categories.length +
-        tags.length + 1;
     return {
         outDir: resolvedOut,
         postCount: posts.length,
+        englishPostCount: englishPosts.length,
         noteCount: notes.length,
         categoryCount: categories.length,
         tagCount: tags.length,
-        htmlCount: generatedHtmlCount
+        englishCategoryCount: englishCategories.length,
+        englishTagCount: englishTags.length,
+        htmlCount: pageWrites.length
     };
 }
 

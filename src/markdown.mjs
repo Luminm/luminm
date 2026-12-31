@@ -155,6 +155,13 @@ function resolveUrl(url, prefix) {
         return "#";
     }
     if (
+        /^data:image\/(?:png|jpe?g|gif|webp);base64,[a-z0-9+/=]+$/i.test(
+            trimmed
+        )
+    ) {
+        return trimmed;
+    }
+    if (
         /^(?:https?:|mailto:|tel:|#)/i.test(trimmed) ||
         trimmed.startsWith("//")
     ) {

@@ -39,7 +39,9 @@ content/posts/my-first-trip.md
 -> /posts/my-first-trip/
 ```
 
-当前仓库的文章列表为空。新增第一个不带下划线前缀的 `.md` 文件并重新构建后，首页、搜索、分类、标签、RSS 与站点地图会自动出现对应内容；`_template.md` 不会被发布。
+中文文章放在 `content/posts/`，英文版放在 `content/posts/en/`。一对翻译使用相同的文件名，例如 `content/posts/how-intelligence-emerges.md` 与 `content/posts/en/how-intelligence-emerges.md`，页面右上角的 `EN / 中文` 会直接切换到对应翻译。
+
+新增不带下划线前缀的 `.md` 文件并重新构建后，对应语言的首页、搜索、分类、标签、RSS 与站点地图会自动更新；`_template.md` 不会被发布。
 
 文章开头必须保留这段 front matter：
 
@@ -83,7 +85,9 @@ console.log("hello");
 
 `title` 可省略；代码块会自动出现语言标记和复制按钮。原始 HTML 会被转义，请使用上面的 Markdown 写法。
 
-图片放到 `assets/images/`，Markdown 中使用 `/assets/images/...`。构建时会自动改写为适合当前页面层级的相对路径。
+图片可以放到 `assets/images/`，Markdown 中使用 `/assets/images/...`。构建时会自动改写为适合当前页面层级的相对路径。
+
+也支持把栅格图片直接写进 Markdown，例如 `![图注](data:image/png;base64,...)`。当前允许 `png`、`jpeg`、`gif`、`webp` 的 Base64 数据；出于安全考虑，`data:image/svg+xml` 不会渲染。
 
 ## 3. 修改小记和关于页
 

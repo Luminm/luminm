@@ -2,7 +2,7 @@
 
 参考 [mizore.blog](https://mizore.blog/) 的页面气质重新实现的静态博客：窄栏归档、衬线标题、低饱和蓝白配色、深色模式、文章目录、标签、搜索与 RSS。
 
-本仓库代码与插画均为新写，不依赖第三方运行时或 npm 包；初始文章和小记已清空，写作模板保留在 `content/posts/_template.md`。
+本仓库代码与插画均为新写，不依赖第三方运行时或 npm 包；现已收录三组中英文研究文章，并保留 `content/posts/_template.md` 供后续写作。
 
 ## 本地预览
 
@@ -28,12 +28,15 @@ npm run preview
 2. 修改文件顶部的标题、日期、摘要、分类、标签，再写正文。
 3. 运行 `npm run dev` 预览；确认后运行 `npm run check` 并推送到 `main`，GitHub Actions 会自动部署到 `https://blog.luminm.com`。
 
+英文版使用相同文件名放入 `content/posts/en/`，网页右上角的 `EN / 中文` 会在同篇文章之间切换。正文图片支持 `![说明](data:image/png;base64,...)` 内嵌格式。
+
 ## 常见修改入口
 
 | 想改什么 | 改哪里 |
 | --- | --- |
 | 站点名、作者、简介、头像、邮箱、页脚署名 | `content/site.json` |
-| 写新文章或修改旧文章 | `content/posts/*.md` |
+| 写中文文章或修改旧文章 | `content/posts/*.md` |
+| 写英文版文章 | `content/posts/en/*.md`，与中文版使用相同文件名 |
 | 写一条小记 | `content/notes.json` |
 | 关于页 | `content/pages/about.md` |
 | 配色、字体、间距、圆角等 | `assets/styles.css` 顶部变量 |
