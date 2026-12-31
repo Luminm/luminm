@@ -75,6 +75,11 @@
 - 首次部署在 `actions/checkout@v4` 检出阶段失败，因为远程 `Luminm/luminm` 使用了 SHA-256 Git 对象格式。
 - 升级到官方已支持 SHA-256 的 `actions/checkout@v7`，对应上游问题 `actions/checkout#1843`；重新运行测试并推送 `dev` 与 `main`。
 
+### 2026-12-31 21:27 · 升级 GitHub Actions 运行环境
+
+- 部署成功后出现 Node.js 20 弃用警告，把 `setup-node`、`configure-pages`、`upload-pages-artifact` 与 `deploy-pages` 分别升级到当前 `v7`、`v6`、`v5`、`v5`。
+- 保持现有工作流输入不变，让 Pages 部署继续运行在受支持的 Node.js 24 环境。
+
 ## 交接提示词
 
 后续继续开发时，可使用下面的提示词：
