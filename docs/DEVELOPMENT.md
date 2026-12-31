@@ -70,6 +70,11 @@
 - 增加正式网址与自定义域名的一致性校验，自动测试覆盖 `CNAME`、RSS 和站点地图的新域名。
 - 在编辑指南中补充 `blog` 子域的 DNS `CNAME` 记录、GitHub Pages 设置与 HTTPS 启用步骤。
 
+### 2026-12-31 21:25 · 修复 SHA-256 仓库的 Actions 检出
+
+- 首次部署在 `actions/checkout@v4` 检出阶段失败，因为远程 `Luminm/luminm` 使用了 SHA-256 Git 对象格式。
+- 升级到官方已支持 SHA-256 的 `actions/checkout@v7`，对应上游问题 `actions/checkout#1843`；重新运行测试并推送 `dev` 与 `main`。
+
 ## 交接提示词
 
 后续继续开发时，可使用下面的提示词：
