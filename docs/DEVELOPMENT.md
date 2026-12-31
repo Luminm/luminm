@@ -80,6 +80,11 @@
 - 部署成功后出现 Node.js 20 弃用警告，把 `setup-node`、`configure-pages`、`upload-pages-artifact` 与 `deploy-pages` 分别升级到当前 `v7`、`v6`、`v5`、`v5`。
 - 保持现有工作流输入不变，让 Pages 部署继续运行在受支持的 Node.js 24 环境。
 
+### 2026-12-31 21:49 · 刷新自定义域名的 Pages 部署
+
+- `blog.luminm.com` 的灰云 CNAME 生效后，重置并重新添加 Pages 自定义域名，GitHub 已将 TLS 证书标记为 `approved` 并启用强制 HTTPS。
+- 由于此前重跑复用了同一 Pages 版本，补充一次文档提交以生成新的 `pages_build_version`，触发边缘节点重新绑定域名。
+
 ## 交接提示词
 
 后续继续开发时，可使用下面的提示词：
