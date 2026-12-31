@@ -1,0 +1,17 @@
+{
+    "siteName": "luminm",
+    "author": "luminm",
+    "tagline": "技术、生活，与一些没写完的念头。",
+    "description": "luminm，记录技术实践、阅读和日常生活的个人博客。",
+    "siteUrl": "https://blog.luminm.com",
+    "customDomain": "blog.luminm.com",
+    "language": "zh-CN",
+    "avatar": "/assets/images/luminm-avatar.jpg",
+    "email": "x@luminm.com",
+    "credit": {
+        "prefix": "Blog 前端灵感来自",
+        "name": "雨夹雪",
+        "url": "https://mizore.blog/",
+        "suffix": "老师的博客."
+    }
+}
