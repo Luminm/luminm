@@ -116,14 +116,14 @@ describe("generated site", () => {
     });
 
     it("writes bilingual pages, feeds, and static assets", async () => {
-        assert.equal(summary.postCount, 3);
-        assert.equal(summary.englishPostCount, 3);
+        assert.equal(summary.postCount, 4);
+        assert.equal(summary.englishPostCount, 4);
         assert.equal(summary.noteCount, 0);
         assert.equal(summary.categoryCount, 1);
-        assert.equal(summary.tagCount, 3);
+        assert.equal(summary.tagCount, 4);
         assert.equal(summary.englishCategoryCount, 1);
-        assert.equal(summary.englishTagCount, 3);
-        assert.equal(summary.htmlCount, 24);
+        assert.equal(summary.englishTagCount, 4);
+        assert.equal(summary.htmlCount, 28);
 
         for (const relativePath of [
             "index.html",
@@ -148,9 +148,11 @@ describe("generated site", () => {
             "posts/the-hippocampus-project/index.html",
             "posts/can-fact-modules-be-combined-freely/index.html",
             "posts/how-intelligence-emerges/index.html",
+            "posts/why-keeping-only-failed-rl-episodes-improves-results/index.html",
             "en/posts/the-hippocampus-project/index.html",
             "en/posts/can-fact-modules-be-combined-freely/index.html",
-            "en/posts/how-intelligence-emerges/index.html"
+            "en/posts/how-intelligence-emerges/index.html",
+            "en/posts/why-keeping-only-failed-rl-episodes-improves-results/index.html"
         ]) {
             const info = await stat(path.join(outDir, relativePath));
             assert.ok(info.isFile(), `${relativePath} should exist`);
@@ -172,11 +174,13 @@ describe("generated site", () => {
             )
         );
         const chineseTitles = [
+            ["只留下失败回合，为什么结果反而更好？", "01.01"],
             ["海马体计划", "12.31"],
             ["事实模块是否可以自由组合？", "12.27"],
             ["智能的产生", "12.24"]
         ];
         const englishTitles = [
+            ["Why Do Results Get Better When Only Failed Episodes Are Kept?", "01.01"],
             ["The Hippocampus Project", "12.31"],
             ["Can Fact Modules Be Combined Freely?", "12.27"],
             ["How Intelligence Emerges", "12.24"]
@@ -203,8 +207,16 @@ describe("generated site", () => {
         );
     });
 
-    it("publishes all three pairs with four inline Base64 images", async () => {
+    it("publishes all four pairs with four inline Base64 images each", async () => {
         const cases = [
+            {
+                path: "posts/why-keeping-only-failed-rl-episodes-improves-results/index.html",
+                title: "只留下失败回合，为什么结果反而更好？",
+                date: "2027-01-01",
+                caption: "H 提出候选修改，真实探针决定是否写入",
+                switchTo:
+                    "../../en/posts/why-keeping-only-failed-rl-episodes-improves-results/"
+            },
             {
                 path: "posts/the-hippocampus-project/index.html",
                 title: "海马体计划",
@@ -242,6 +254,14 @@ describe("generated site", () => {
                 title: "How Intelligence Emerges",
                 date: "2026-12-24",
                 switchTo: "../../../posts/how-intelligence-emerges/"
+            },
+            {
+                path: "en/posts/why-keeping-only-failed-rl-episodes-improves-results/index.html",
+                title: "Why Do Results Get Better When Only Failed Episodes Are Kept?",
+                date: "2027-01-01",
+                caption: "H proposes candidate modifications, and the real probe decides whether to write them",
+                switchTo:
+                    "../../../posts/why-keeping-only-failed-rl-episodes-improves-results/"
             }
         ];
         for (const item of cases) {
@@ -258,6 +278,9 @@ describe("generated site", () => {
             );
             assert.doesNotMatch(html, /<img src="#"|&lt;img alt=/);
             assert.ok(html.includes(`href="${item.switchTo}"`));
+            if (item.caption) {
+                assert.ok(html.includes(item.caption));
+            }
         }
     });
 
@@ -273,7 +296,9 @@ describe("generated site", () => {
             "search/index.html",
             "en/search/index.html",
             "posts/how-intelligence-emerges/index.html",
-            "en/posts/how-intelligence-emerges/index.html"
+            "en/posts/how-intelligence-emerges/index.html",
+            "posts/why-keeping-only-failed-rl-episodes-improves-results/index.html",
+            "en/posts/why-keeping-only-failed-rl-episodes-improves-results/index.html"
         ]) {
             const html = await readFile(
                 path.join(outDir, relativePath),
@@ -342,10 +367,18 @@ describe("generated site", () => {
         ]);
         assert.match(feed, /^<\?xml version="1\.0"/);
         assert.match(feed, /<title>luminm<\/title>/);
-        assert.equal((feed.match(/<item>/g) || []).length, 3);
+        assert.equal((feed.match(/<item>/g) || []).length, 4);
+        assert.match(
+            feed,
+            /<title>只留下失败回合，为什么结果反而更好？<\/title>/
+        );
         assert.match(feed, /<title>智能的产生<\/title>/);
         assert.match(englishFeed, /<language>en<\/language>/);
-        assert.equal((englishFeed.match(/<item>/g) || []).length, 3);
+        assert.equal((englishFeed.match(/<item>/g) || []).length, 4);
+        assert.match(
+            englishFeed,
+            /<title>Why Do Results Get Better When Only Failed Episodes Are Kept\?<\/title>/
+        );
         assert.match(
             englishFeed,
             /<title>How Intelligence Emerges<\/title>/
@@ -358,6 +391,14 @@ describe("generated site", () => {
         assert.match(
             sitemap,
             /<loc>https:\/\/blog\.luminm\.com\/en\/posts\/the-hippocampus-project\/<\/loc>/
+        );
+        assert.match(
+            sitemap,
+            /<loc>https:\/\/blog\.luminm\.com\/posts\/why-keeping-only-failed-rl-episodes-improves-results\/<\/loc>/
+        );
+        assert.match(
+            sitemap,
+            /<loc>https:\/\/blog\.luminm\.com\/en\/posts\/why-keeping-only-failed-rl-episodes-improves-results\/<\/loc>/
         );
     });
 
