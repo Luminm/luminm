@@ -135,6 +135,7 @@ describe("generated site", () => {
             "robots.txt",
             ".nojekyll",
             "CNAME",
+            "google538a09f2c71aaf35.html",
             "assets/styles.css",
             "assets/app.js",
             "assets/images/luminm-avatar.jpg",
@@ -159,6 +160,14 @@ describe("generated site", () => {
         }
         const cname = await readFile(path.join(outDir, "CNAME"), "utf8");
         assert.equal(cname, "blog.luminm.com\n");
+        const googleVerification = await readFile(
+            path.join(outDir, "google538a09f2c71aaf35.html"),
+            "utf8"
+        );
+        assert.equal(
+            googleVerification,
+            "google-site-verification: google538a09f2c71aaf35.html"
+        );
         await assert.rejects(
             stat(path.join(outDir, "assets/images/kyoto-rain.svg"))
         );
@@ -511,6 +520,16 @@ describe("populated fixture", () => {
                     path.join(rootDir, "assets"),
                     path.join(fixtureRoot, "assets"),
                     { recursive: true }
+                ),
+                cp(
+                    path.join(
+                        rootDir,
+                        "google538a09f2c71aaf35.html"
+                    ),
+                    path.join(
+                        fixtureRoot,
+                        "google538a09f2c71aaf35.html"
+                    )
                 )
             ]);
             await writeFile(

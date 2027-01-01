@@ -334,6 +334,10 @@ export async function buildSite({
         path.join(resolvedOut, "assets"),
         { recursive: true }
     );
+    await cp(
+        path.join(resolvedRoot, "google538a09f2c71aaf35.html"),
+        path.join(resolvedOut, "google538a09f2c71aaf35.html")
+    );
     const rootWrites = [
         writeFile(path.join(resolvedOut, ".nojekyll"), "", "utf8")
     ];
