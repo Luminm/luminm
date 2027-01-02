@@ -1,3 +1,5 @@
+import katex from "katex";
+
 const KEYWORDS = new Set([
     "as",
     "async",
@@ -206,6 +208,132 @@ function renderImage(alt, rawUrl, rawTitle, prefix) {
     );
 }
 
+function isEscaped(text, index) {
+    let backslashes = 0;
+    for (
+        let cursor = index - 1;
+        cursor >= 0 && text[cursor] === "\\";
+        cursor -= 1
+    ) {
+        backslashes += 1;
+    }
+    return backslashes % 2 === 1;
+}
+
+function findClosingDelimiter(text, delimiter, startIndex) {
+    let index = startIndex;
+    while (index < text.length) {
+        const found = text.indexOf(delimiter, index);
+        if (found === -1) {
+            return -1;
+        }
+        if (!isEscaped(text, found)) {
+            return found;
+        }
+        index = found + delimiter.length;
+    }
+    return -1;
+}
+
+function renderMath(tex, displayMode) {
+    return katex.renderToString(String(tex).trim(), {
+        displayMode,
+        strict: "ignore",
+        throwOnError: false,
+        trust: false
+    });
+}
+
+function reserveMath(source, reserve) {
+    let output = "";
+    let index = 0;
+
+    while (index < source.length) {
+        if (source.startsWith("$$", index) && !isEscaped(source, index)) {
+            const end = findClosingDelimiter(source, "$$", index + 2);
+            const body =
+                end === -1 ? "" : source.slice(index + 2, end).trim();
+            if (end !== -1 && body) {
+                output += reserve(renderMath(body, true));
+                index = end + 2;
+                continue;
+            }
+            output += "$$";
+            index += 2;
+            continue;
+        }
+
+        const bracketDelimiter = source.startsWith("\\[", index)
+            ? { close: "\\]", displayMode: true }
+            : source.startsWith("\\(", index)
+              ? { close: "\\)", displayMode: false }
+              : null;
+        if (bracketDelimiter && !isEscaped(source, index)) {
+            const end = findClosingDelimiter(
+                source,
+                bracketDelimiter.close,
+                index + 2
+            );
+            const body =
+                end === -1 ? "" : source.slice(index + 2, end).trim();
+            if (end !== -1 && body) {
+                output += reserve(
+                    renderMath(body, bracketDelimiter.displayMode)
+                );
+                index = end + 2;
+                continue;
+            }
+            output += source.slice(index, index + 2);
+            index += 2;
+            continue;
+        }
+
+        if (
+            source[index] === "$" &&
+            !isEscaped(source, index) &&
+            source[index - 1] !== "$" &&
+            source[index + 1] !== "$"
+        ) {
+            const next = source[index + 1];
+            if (next && !/\s/.test(next)) {
+                let cursor = index + 1;
+                let end = -1;
+                while (
+                    cursor < source.length &&
+                    source[cursor] !== "\n"
+                ) {
+                    if (
+                        source[cursor] === "$" &&
+                        !isEscaped(source, cursor) &&
+                        source[cursor - 1] !== "$" &&
+                        source[cursor + 1] !== "$" &&
+                        !/\s/.test(source[cursor - 1])
+                    ) {
+                        end = cursor;
+                        break;
+                    }
+                    cursor += 1;
+                }
+                if (end !== -1) {
+                    output += reserve(
+                        renderMath(
+                            source.slice(index + 1, end),
+                            false
+                        )
+                    );
+                    index = end + 1;
+                    continue;
+                }
+            }
+        }
+
+        output += source[index];
+        index += 1;
+    }
+
+    return output;
+}
+
 export function renderInline(source, prefix = "./") {
     const tokens = [];
     const reserve = (html) => {
@@ -218,6 +346,7 @@ export function renderInline(source, prefix = "./") {
     text = text.replace(/`([^`\n]+)`/g, (_match, code) =>
         reserve(`<code>${escapeHtml(code)}</code>`)
     );
+    text = reserveMath(text, reserve).replaceAll("\\$", "$");
 
     text = text.replace(
         /!\[([^\]]*)\]\(([^)\s]+)(?:\s+["']([^"']+)["'])?\)/g,
@@ -369,6 +498,59 @@ function parseImageOnly(raw) {
     };
 }
 
+function closingDisplayTail(line, closing) {
+    const trimmed = line.trimEnd();
+    if (!trimmed.endsWith(closing)) {
+        return null;
+    }
+    const startIndex = trimmed.length - closing.length;
+    if (isEscaped(trimmed, startIndex)) {
+        return null;
+    }
+    return trimmed.slice(0, startIndex);
+}
+
+function parseDisplayMath(lines, startIndex) {
+    const first = lines[startIndex].trim();
+    let opening = "";
+    let closing = "";
+    if (first.startsWith("$$") && !first.startsWith("$$$")) {
+        opening = "$$";
+        closing = "$$";
+    } else if (first.startsWith("\\[")) {
+        opening = "\\[";
+        closing = "\\]";
+    } else {
+        return null;
+    }
+
+    const rest = first.slice(opening.length);
+    const singleLineTail = closingDisplayTail(rest, closing);
+    if (singleLineTail !== null) {
+        const tex = singleLineTail.trim();
+        return tex ? { tex, nextIndex: startIndex + 1 } : null;
+    }
+
+    const mathLines = [];
+    if (rest.trim()) {
+        mathLines.push(rest);
+    }
+    let index = startIndex + 1;
+    while (index < lines.length) {
+        const tail = closingDisplayTail(lines[index], closing);
+        if (tail !== null) {
+            if (tail.trim()) {
+                mathLines.push(tail);
+            }
+            const tex = mathLines.join("\n").trim();
+            return tex ? { tex, nextIndex: index + 1 } : null;
+        }
+        mathLines.push(lines[index]);
+        index += 1;
+    }
+    return null;
+}
+
 function joinParagraph(lines) {
     let output = "";
     for (const line of lines) {
@@ -442,6 +624,16 @@ export function renderMarkdown(source, { prefix = "./" } = {}) {
                         language || "text"
                     )}">${highlightCode(code, language)}</code></pre></figure>`
             );
+            continue;
+        }
+
+        const displayMath = parseDisplayMath(lines, index);
+        if (displayMath) {
+            html.push(
+                '<div class="math-display">' +
+                    `${renderMath(displayMath.tex, true)}</div>`
+            );
+            index = displayMath.nextIndex;
             continue;
         }
 
@@ -618,6 +810,13 @@ export function renderMarkdown(source, { prefix = "./" } = {}) {
             const candidate = lines[index];
             const candidateTrimmed = candidate.trim();
             if (!candidateTrimmed) {
+                break;
+            }
+            if (
+                paragraphLines.length > 0 &&
+                (candidateTrimmed.startsWith("$$") ||
+                    candidateTrimmed.startsWith("\\["))
+            ) {
                 break;
             }
             if (

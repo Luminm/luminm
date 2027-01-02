@@ -6,6 +6,7 @@ import {
     rm,
     writeFile
 } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -31,6 +32,8 @@ const ROOT_DIR = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
     ".."
 );
+const require = createRequire(import.meta.url);
+const KATEX_DIST_DIR = path.dirname(require.resolve("katex"));
 
 async function readJson(filePath) {
     return JSON.parse(await readFile(filePath, "utf8"));
@@ -338,6 +341,23 @@ export async function buildSite({
         path.join(resolvedRoot, "google538a09f2c71aaf35.html"),
         path.join(resolvedOut, "google538a09f2c71aaf35.html")
     );
+    const katexOutDir = path.join(resolvedOut, "assets", "katex");
+    await mkdir(katexOutDir, { recursive: true });
+    await Promise.all([
+        cp(
+            path.join(KATEX_DIST_DIR, "katex.min.css"),
+            path.join(katexOutDir, "katex.min.css")
+        ),
+        cp(
+            path.join(KATEX_DIST_DIR, "fonts"),
+            path.join(katexOutDir, "fonts"),
+            { recursive: true }
+        ),
+        cp(
+            path.join(KATEX_DIST_DIR, "..", "LICENSE"),
+            path.join(katexOutDir, "LICENSE")
+        )
+    ]);
     const rootWrites = [
         writeFile(path.join(resolvedOut, ".nojekyll"), "", "utf8")
     ];

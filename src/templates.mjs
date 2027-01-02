@@ -139,6 +139,7 @@ function renderHead({
       }
     } catch {}
   </script>
+  <link rel="stylesheet" href="${prefix}assets/katex/katex.min.css">
   <link rel="stylesheet" href="${prefix}assets/styles.css">
 </head>`;
 }

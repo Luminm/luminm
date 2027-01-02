@@ -770,6 +770,29 @@ main {
   background: var(--wash);
 }
 
+.prose .katex {
+  color: var(--ink);
+  overflow-wrap: normal;
+}
+
+.prose .katex-display {
+  margin: 1.5em 0;
+  padding: 2px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.math-display {
+  margin: 1.8em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.math-display .katex-display {
+  margin: 0;
+  padding: 0;
+}
+
 .prose hr {
   margin: 35px 0;
   border: 0;

@@ -98,6 +98,62 @@ const answer = 42;
         );
         assert.match(unsafe, /<img src="#" /);
     });
+
+    it("renders inline LaTeX with dollar and backslash delimiters", () => {
+        const html = renderInline(
+            String.raw`质能方程 $E = mc^2$，勾股定理 \(a^2 + b^2 = c^2\)。`
+        );
+        assert.equal((html.match(/class="katex"/g) || []).length, 2);
+        assert.equal(
+            (html.match(/class="katex-mathml"/g) || []).length,
+            2
+        );
+        assert.doesNotMatch(html, /\$E|\\\(/);
+    });
+
+    it("renders multiline display LaTeX as centered blocks", () => {
+        const markdown = [
+            "$$",
+            String.raw`\int_0^1 x^2\,dx = \frac{1}{3}`,
+            "$$",
+            "",
+            String.raw`\[`,
+            String.raw`\sum_{i=1}^n i = \frac{n(n+1)}{2}`,
+            String.raw`\]`
+        ].join("\n");
+        const result = renderMarkdown(markdown);
+        assert.equal(
+            (result.html.match(/class="math-display"/g) || []).length,
+            2
+        );
+        assert.equal(
+            (result.html.match(/class="katex-display"/g) || []).length,
+            2
+        );
+        assert.equal(result.toc.length, 0);
+    });
+
+    it("keeps code and currency literal while rendering bad TeX visibly", () => {
+        const markdown = [
+            "`$x$`",
+            "",
+            "```tex",
+            "$$",
+            String.raw`\frac{1}{2}`,
+            "$$",
+            "```",
+            "",
+            String.raw`价格 $5 and $10，折扣 \$20。`,
+            "",
+            String.raw`坏公式 $\frac{1}{$`
+        ].join("\n");
+        const result = renderMarkdown(markdown);
+        assert.match(result.html, /<code>\$x\$<\/code>/);
+        assert.match(result.html, /\$5 and \$10/);
+        assert.match(result.html, /折扣 \$20。/);
+        assert.equal((result.html.match(/class="katex"/g) || []).length, 0);
+        assert.match(result.html, /class="katex-error"/);
+    });
 });
 
 describe("generated site", () => {
@@ -139,6 +195,9 @@ describe("generated site", () => {
             "assets/styles.css",
             "assets/app.js",
             "assets/images/luminm-avatar.jpg",
+            "assets/katex/katex.min.css",
+            "assets/katex/LICENSE",
+            "assets/katex/fonts/KaTeX_Main-Regular.woff2",
             "notes/index.html",
             "about/index.html",
             "en/about/index.html",
@@ -332,6 +391,10 @@ describe("generated site", () => {
             /src="\.\/assets\/images\/luminm-avatar\.jpg"/
         );
         assert.match(home, /<span>luminm<\/span>/);
+        assert.match(
+            home,
+            /href="\.\/assets\/katex\/katex\.min\.css"/
+        );
 
         const headerNav = home.match(
             /<nav aria-label="站点导航">([\s\S]*?)<\/nav>/
@@ -549,6 +612,12 @@ tags: ["测试", "记录"]
 
 第一段。
 
+行内公式：$E = mc^2$。
+
+$$
+\\int_0^1 x^2\\,dx = \\frac{1}{3}
+$$
+
 ## 小节
 
 \`\`\`js title="demo.js"
@@ -606,6 +675,8 @@ const answer = 42;
                 /<p class="empty-state archive-empty">No posts yet\.<\/p>/
             );
             assert.match(post, /<h1>测试文章<\/h1>/);
+            assert.match(post, /class="katex"/);
+            assert.match(post, /class="math-display"/);
             assert.match(post, /class="toc"/);
             assert.match(post, /data-copy-code/);
             assert.match(post, /categories\/测试\//);
