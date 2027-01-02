@@ -380,6 +380,27 @@ describe("generated site", () => {
         }
     });
 
+    it("renders migrated LaTeX in existing bilingual articles", async () => {
+        for (const relativePath of [
+            "posts/how-intelligence-emerges/index.html",
+            "en/posts/how-intelligence-emerges/index.html"
+        ]) {
+            const html = await readFile(
+                path.join(outDir, relativePath),
+                "utf8"
+            );
+            assert.ok(
+                (html.match(/class="katex"/g) || []).length >= 20
+            );
+            assert.match(html, /class="math-display"/);
+            assert.match(
+                html,
+                /<annotation encoding="application\/x-tex">s_t = \\operatorname\{Norm\}/
+            );
+            assert.doesNotMatch(html, /<code>s_t = Norm/);
+        }
+    });
+
     it("renders the luminm header and simplified footer", async () => {
         const home = await readFile(
             path.join(outDir, "index.html"),
