@@ -7,10 +7,10 @@
 ## 核心实现方案
 
 - 内容层：`content/` 下的 Markdown、JSON 与固定页面文案是唯一内容来源。
-- 生成层：零依赖 Node.js 脚本读取 front matter，转换 Markdown，生成归档、文章、分类、标签、搜索、关于、小记、RSS 和站点地图。
-- 视觉层：`assets/styles.css` 集中定义设计变量、响应式布局与深浅色主题；远程字体与第三方脚本均未使用。
+- 生成层：Node.js 脚本读取 front matter，转换 Markdown 与 KaTeX 公式，生成归档、文章、分类、标签、搜索、关于、小记、RSS 和站点地图。
+- 视觉层：`assets/styles.css` 集中定义设计变量、响应式布局与深浅色主题；KaTeX 样式和字体随构建产物本地发布，远程字体与第三方运行时脚本均未使用。
 - 交互层：`assets/app.js` 负责主题切换、代码复制、阅读进度、目录定位与客户端搜索。
-- 部署层：`dist/` 为纯静态产物；GitHub Actions 在 `main` 分支执行测试、构建并通过 Pages artifact 发布。
+- 部署层：`dist/` 为无运行时依赖的静态产物；GitHub Actions 在 `main` 分支安装锁定依赖、执行测试与构建，并通过 Pages artifact 发布。
 
 ## 模块时间线
 
@@ -110,14 +110,22 @@
 - 构建时把验证文件复制到 `dist` 根目录，使 GitHub Pages 可通过站点根路径直接访问；空白站点夹具同步复制该文件，并新增根路径存在性与精确内容断言。
 - `npm run check` 的 12 项测试全部通过，`npm run build` 继续生成 28 个页面，发布产物中的验证文件长度与内容均与原件一致。
 
+### 2027-01-02 14:44 · 接入构建时 KaTeX 公式渲染
+
+- 固定依赖 `katex@0.19.8` 并提交锁文件，Node.js 最低版本同步调整为 22.12；GitHub Actions 在测试和构建前执行 `npm ci`，确保本地与部署环境使用同一版本。
+- 扩展 Markdown 渲染器：行内支持 `$...$` 与 `\(...\)`，独立公式支持 `$$...$$` 与 `\[...\]`；公式在构建时转换为带 MathML 的静态 HTML，代码块保持原样，非法公式显示可见错误但不中断构建。
+- 每次构建把 KaTeX 样式、字体与 MIT 许可证复制到 `dist/assets/katex/`，模板引用本地样式并补充移动端长公式横向滚动，不引入 MathJax、外部 CDN 或运行时脚本。
+- 编辑指南补充公式语法、美元符号转义及 `npm ci` 步骤，并把 `X:\Blog\发布说明.md` 同步为相同内容；自动测试新增行内公式、独立公式、代码隔离、非法公式与静态字体资源断言，`npm run check` 的 15 项测试全部通过。
+
 ## 交接提示词
 
 后续继续开发时，可使用下面的提示词：
 
 ```text
 继续维护 outputs/mizore-blog-demo。先阅读 README.md、
-docs/EDITING.md 和 docs/DEVELOPMENT.md。保持零依赖静态构建、
-相对路径兼容 GitHub Pages 项目子路径，并沿用现有视觉语言。
+docs/EDITING.md 和 docs/DEVELOPMENT.md。保持无运行时依赖的
+静态构建，构建依赖使用锁文件固定版本；相对路径兼容
+GitHub Pages 项目子路径，并沿用现有视觉语言。
 修改后运行 npm run check、npm run build，并用浏览器检查桌面与
 移动端；把模块进展按时间追加到 docs/DEVELOPMENT.md。
 ```
